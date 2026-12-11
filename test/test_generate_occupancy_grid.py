@@ -31,6 +31,25 @@ class OccupancyGridGeneratorTest(unittest.TestCase):
         self.assertEqual(grid.state_at([1, 1, 0.5]), maps.FREE)
         self.assertEqual(grid.state_at([1.3, 1, 0.5]), maps.OCCUPIED)
 
+    def test_tank_mission_wall_has_only_circular_tube_passage(self):
+        import json
+
+        config_path = (Path(__file__).resolve().parents[1] / 'config' /
+                       'occupancy_grid_tank-mission.json')
+        grid = maps.generate(json.loads(config_path.read_text()))
+        self.assertEqual(grid.state_at([1.0, 2.0, -0.8]), maps.FREE)
+        for point in ([1.0, 0.5, -1.0], [1.25, 3.25, -1.0]):
+            with self.subTest(waypoint=point):
+                self.assertEqual(grid.state_at(point), maps.FREE)
+        for point in ([0.2, 2.0, -0.8], [1.0, 2.0, -0.2],
+                      [1.0, 2.0, -1.4]):
+            with self.subTest(wall=point):
+                self.assertEqual(grid.state_at(point), maps.OCCUPIED)
+        for point in ([1.0, 0.2, -1.0], [1.0, 3.8, -1.0],
+                      [0.2, 0.4, -1.0], [1.8, 3.6, -1.0]):
+            with self.subTest(camera_zone=point):
+                self.assertEqual(grid.state_at(point), maps.BUFFER)
+
     def test_seeded_generation_and_save_load(self):
         config = {'position_min': [0, 0, -1], 'position_max': [2, 3, 0],
                   'resolution_per_meter': 10,

@@ -103,11 +103,19 @@ class VoxelGrid:
         state_name = shape.get('state', 'occupied')
         state = state_code(state_name)
         half = 0.5 / self.resolution_per_meter
-        if kind == 'wall':
+        if kind in ('wall', 'wall_with_circular_opening'):
             lower = vector(shape['position_min'], 'wall.position_min')
             upper = vector(shape['position_max'], 'wall.position_max')
             if np.any(upper <= lower):
                 raise ValueError('wall bounds must be ordered')
+            if kind == 'wall_with_circular_opening':
+                center = vector(shape['hole_center'], 'wall.hole_center')
+                axis = vector(shape['hole_axis'], 'wall.hole_axis')
+                magnitude = np.linalg.norm(axis)
+                if magnitude == 0:
+                    raise ValueError('wall.hole_axis must be nonzero')
+                axis /= magnitude
+                radius = positive(shape['hole_radius'], 'wall.hole_radius')
             # AABB against AABB: touched cells form a rectangular slice.
             first = np.maximum(np.ceil((lower - self.position_min) *
                                        self.resolution_per_meter).astype(int) - 1, 0)
@@ -115,9 +123,23 @@ class VoxelGrid:
                                        self.resolution_per_meter).astype(int),
                               np.array(self.dimensions) - 1)
             if np.all(last >= first):
-                self.states[first[2]:last[2] + 1,
-                            first[1]:last[1] + 1,
-                            first[0]:last[0] + 1] = state
+                region = self.states[first[2]:last[2] + 1,
+                                     first[1]:last[1] + 1,
+                                     first[0]:last[0] + 1]
+                if kind == 'wall':
+                    region[:] = state
+                else:
+                    z, y, x = np.indices(region.shape)
+                    points = self.position_min[:, None, None, None] + (
+                        np.stack((x + first[0], y + first[1], z + first[2]))
+                        + 0.5) / self.resolution_per_meter
+                    delta = points - center[:, None, None, None]
+                    axial = np.einsum('i,ijkl->jkl', axis, delta)
+                    radial = np.sqrt(np.maximum(np.sum(delta * delta, axis=0)
+                                                - axial * axial, 0))
+                    # Keep cells touching the circular rim occupied, so no
+                    # diagonal gap opens beside the tube.
+                    region[radial + math.sqrt(3) * half >= radius] = state
             return
         elif kind == 'sphere':
             center = vector(shape['center'], 'sphere.center')

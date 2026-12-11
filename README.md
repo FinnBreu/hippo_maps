@@ -47,6 +47,21 @@ voxel centres within that Euclidean distance of an occupied voxel centre as
 `BUFFER`. The buffer is applied after all defined and random obstacles are
 placed. Unknown voxels remain unknown.
 
+The [tank mission recipe](config/occupancy_grid_tank-mission.json) uses the
+2 × 4 × 1.5 m tank bounds, two full-height baffles, and a circular opening
+through the wall at y=2 m. A 0.8 m diameter tube spans y=1.6–2.4 m around
+that opening. Camera keep-out areas are `BUFFER` cells in all four corners and
+in full-width strips at y=0–0.3 m and y=3.7–4 m.
+`wall_with_circular_opening` takes the same bounds as `wall`, plus
+`hole_center`, `hole_axis`, and `hole_radius`; cells
+touching the opening rim remain occupied. Generate the mission map with:
+
+```sh
+ros2 run hippo_maps generate_occupancy_grid \
+  --config src/hippo_maps/config/occupancy_grid_tank-mission.json \
+  --output data/maps/tank_mission.npz
+```
+
 ```sh
 ros2 run hippo_maps generate_occupancy_grid \
   --config src/hippo_maps/config/occupancy_grid_tank.json \
